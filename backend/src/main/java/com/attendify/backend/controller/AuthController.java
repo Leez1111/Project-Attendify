@@ -1,15 +1,23 @@
 
 package com.attendify.backend.controller;
 
-import com.attendify.backend.models.User;
-import com.attendify.backend.repositories.UserRepository;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.attendify.backend.models.User;
+import com.attendify.backend.repositories.UserRepository;
 
 @RestController
 @RequestMapping("/api")
@@ -249,6 +257,25 @@ public class AuthController {
             return ResponseEntity.badRequest().body(response);
         }
 
+        //email validation
+        String cleanEmail = newUser.getEmail() == null ? "" : newUser.getEmail().trim();
+        if(!cleanEmail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            response.put("success", false);
+            response.put("field", "email");
+            response.put("message", "Invalid email address.");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        for (User existing : userRepository.findAll()) {
+            if (existing.getEmail() != null
+                    && existing.getEmail().equalsIgnoreCase(cleanEmail)) {
+                response.put("success", false);
+                response.put("field", "email");
+                response.put("message", "That email address is already registered.");
+                return ResponseEntity.badRequest().body(response);
+            }
+        }
+
         String cleanId =
                 newUser.getStudentId().trim().toUpperCase();
 
@@ -364,8 +391,17 @@ public class AuthController {
             response.put("message", "User not found.");
             return ResponseEntity.notFound().build();
         }
+        
+        User target = userOpt.get();
 
-        userRepository.delete(userOpt.get());
+       if ("ADM001".equalsIgnoreCase(target.getStudentId())
+                || "ADMIN".equalsIgnoreCase(target.getRole())) {
+            response.put("success", false);
+            response.put("message", "Administrator account is protected and cannot be deleted.");
+            return ResponseEntity.status(403).body(response);
+        }
+
+        userRepository.delete(target);
 
         response.put("success", true);
         response.put("message", "User deleted successfully.");
