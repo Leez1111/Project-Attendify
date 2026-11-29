@@ -7,7 +7,13 @@ import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.attendify.backend.models.AttendanceSession;
 import com.attendify.backend.models.Classroom;
@@ -34,13 +40,15 @@ public class AttendanceSessionController {
     @PostMapping("/start")
     public ResponseEntity<?> startSession(@RequestBody Map<String, Object> data) {
 
-        String lecturerId = String.valueOf(data.get("lecturerId"));
+        Object rawId = data.get("lecturerId");
 
-        if (lecturerId.equals("null") || lecturerId.trim().isEmpty()) {
+        if (rawId == null || rawId.toString().trim().isEmpty()) {
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "Lecturer ID is required."));
         }
 
+        String lecturerId = rawId.toString().trim().toUpperCase();
+        
         if (data.get("classroomId") == null) {
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "Please select a classroom."));
@@ -66,6 +74,15 @@ public class AttendanceSessionController {
         Optional<AttendanceSession> existingSession =
                 sessionRepository.findFirstByLecturerIdAndStatusOrderByIdDesc(
                         lecturerId, "ACTIVE");
+
+                        Optional<AttendanceSession> pausedSession =
+                sessionRepository.findFirstByLecturerIdAndStatusOrderByIdDesc(
+                        lecturerId, "PAUSED");
+
+        if (existingSession.isPresent() || pausedSession.isPresent()) { // <-- UPDATE THIS IF CONDITION
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "You already have an active session."));
+        }
 
         if (existingSession.isPresent()) {
             return ResponseEntity.badRequest()
